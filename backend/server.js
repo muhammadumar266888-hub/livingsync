@@ -11,7 +11,7 @@ const SECRET = process.env.JWT_SECRET || "livingsync-lite-dev-secret";
 const METHODS = ["cash", "easypaisa", "jazzcash"];
 
 const app = express();
-app.use(cors());
+app.use(cors({ exposedHeaders: ["Content-Disposition"] }));
 app.use(express.json({ limit: "15mb" }));
 
 // ---------- helpers ----------
