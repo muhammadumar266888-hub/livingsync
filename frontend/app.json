@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "LivingSync",
+    "slug": "livingsync",
+    "version": "1.0.0",
+    "scheme": "livingsync",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "LivingSync needs your photos to attach a picture to a complaint.",
+          "cameraPermission": "LivingSync needs the camera to take a photo for a complaint."
+        }
+      ]
+    ],
+    "web": { "bundler": "metro", "output": "single", "name": "LivingSync", "shortName": "LivingSync", "themeColor": "#4f46e5", "backgroundColor": "#f4f6fb" },
+    "experiments": { "typedRoutes": false }
+  }
+}
