@@ -450,7 +450,8 @@ app.get("/api/super/stats", superAuth, h(async (_req, res) => {
     (select count(*)::int from buildings where fee_status = 'unpaid') as unpaid,
     (select coalesce(sum(fee_amount), 0)::int from buildings where fee_status = 'paid') as collected,
     (select count(*)::int from users where role = 'admin') as admins`);
-  res.json({ total: s.total, active: s.active, toVerify: s.to_verify, unpaid: s.unpaid, collected: s.collected, admins: s.admins });
+  const adminList = await many("select u.name, u.email, b.name as building from users u join buildings b on b.id = u.building_id where u.role = 'admin' order by b.id desc, u.id");
+  res.json({ total: s.total, active: s.active, toVerify: s.to_verify, unpaid: s.unpaid, collected: s.collected, admins: s.admins, adminList });
 }));
 
 app.get("/api/super/buildings", superAuth, h(async (_req, res) => {
