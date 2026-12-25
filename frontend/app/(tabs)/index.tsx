@@ -33,7 +33,7 @@ function SuperOverview() {
           <Tile label="Fees to verify" value={s.toVerify} icon="hourglass" color={C.amber} />
           <Tile label="Fee unpaid" value={s.unpaid} icon="alert-circle" color={C.red} />
           <Tile label="Fees collected" value={money(s.collected)} icon="wallet" color={C.green} />
-          <Tile label="Residents (all)" value={s.residents} icon="people" />
+          <Tile label="Building admins" value={s.admins} icon="people" />
         </Tiles>
       )}
       {s && s.toVerify > 0 && <Banner kind="warn" text={`${s.toVerify} building fee payment(s) are waiting for you. Open the Buildings tab to confirm.`} />}
