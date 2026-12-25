@@ -281,6 +281,30 @@ app.post("/api/users", auth, adminOnly, h(async (req, res) => {
   res.json(userOut(await one(`${USER_SQL} where u.id = $1`, [ins.id])));
 }));
 
+// building admin edits / deletes a member of the same building
+app.patch("/api/users/:id", auth, adminOnly, h(async (req, res) => {
+  const id = num(req.params.id);
+  const u = await one("select * from users where id = $1 and building_id = $2", [id, req.user.building_id]);
+  if (!u) return res.status(404).json({ error: "Member not found" });
+  const name = String(req.body?.name ?? u.name).trim();
+  const email = String(req.body?.email ?? u.email).trim();
+  const flat = u.role === "admin" ? u.flat : String(req.body?.flat ?? u.flat).trim();
+  if (!name || !email) return res.status(400).json({ error: "Name and email are required" });
+  if (u.role === "resident" && !flat) return res.status(400).json({ error: "Flat / house number is required" });
+  if (await one("select 1 from users where lower(email) = lower($1) and id <> $2", [email, id])) return res.status(400).json({ error: "Email already registered" });
+  await pool.query("update users set name = $2, email = $3, flat = $4 where id = $1", [id, name, email, flat]);
+  if (req.body?.password) await pool.query("update users set password_hash = $2 where id = $1", [id, bcrypt.hashSync(String(req.body.password), 8)]);
+  res.json(userOut(await one(`${USER_SQL} where u.id = $1`, [id])));
+}));
+
+app.delete("/api/users/:id", auth, adminOnly, h(async (req, res) => {
+  const id = num(req.params.id);
+  if (String(id) === String(req.user.id)) return res.status(400).json({ error: "You cannot delete your own account" });
+  const r = await pool.query("delete from users where id = $1 and building_id = $2 and role <> 'superadmin'", [id, req.user.building_id]);
+  if (!r.rowCount) return res.status(404).json({ error: "Member not found" });
+  res.json({ ok: true });
+}));
+
 app.get("/api/stats", auth, adminOnly, h(async (req, res) => {
   const s = await one(
     `select
@@ -452,6 +476,25 @@ app.get("/api/super/stats", superAuth, h(async (_req, res) => {
     (select count(*)::int from users where role = 'admin') as admins`);
   const adminList = await many("select u.name, u.email, b.name as building from users u join buildings b on b.id = u.building_id where u.role = 'admin' order by b.id desc, u.id");
   res.json({ total: s.total, active: s.active, toVerify: s.to_verify, unpaid: s.unpaid, collected: s.collected, admins: s.admins, adminList });
+}));
+
+app.patch("/api/super/buildings/:id", superAuth, h(async (req, res) => {
+  const id = num(req.params.id);
+  if (!(await one("select 1 from buildings where id = $1", [id]))) return res.status(404).json({ error: "Building not found" });
+  const { name, feeAmount } = req.body || {};
+  if (name !== undefined) {
+    if (!String(name).trim()) return res.status(400).json({ error: "Building name is required" });
+    await pool.query("update buildings set name = $2 where id = $1", [id, String(name).trim()]);
+  }
+  if (feeAmount !== undefined && Number(feeAmount) >= 0) await pool.query("update buildings set fee_amount = $2 where id = $1", [id, Math.round(Number(feeAmount))]);
+  res.json({ ok: true });
+}));
+
+// deletes the building with all its members, invoices, complaints and parking slots
+app.delete("/api/super/buildings/:id", superAuth, h(async (req, res) => {
+  const r = await pool.query("delete from buildings where id = $1", [num(req.params.id)]);
+  if (!r.rowCount) return res.status(404).json({ error: "Building not found" });
+  res.json({ ok: true });
 }));
 
 app.get("/api/super/buildings", superAuth, h(async (_req, res) => {
