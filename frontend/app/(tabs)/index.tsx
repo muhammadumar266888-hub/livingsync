@@ -36,6 +36,17 @@ function SuperOverview() {
           <Tile label="Building admins" value={s.admins} icon="people" />
         </Tiles>
       )}
+      {s && s.adminList && s.adminList.length > 0 && (
+        <Card style={{ marginTop: 12 }}>
+          <H2>Building admins</H2>
+          {s.adminList.map((a: any, i: number) => (
+            <View key={i} style={{ paddingVertical: 8 }}>
+              <Text style={{ fontWeight: "700", fontSize: 15 }}>{a.name}</Text>
+              <Muted>{a.email} · {a.building}</Muted>
+            </View>
+          ))}
+        </Card>
+      )}
       {s && s.toVerify > 0 && <Banner kind="warn" text={`${s.toVerify} building fee payment(s) are waiting for you. Open the Buildings tab to confirm.`} />}
     </Screen>
   );
