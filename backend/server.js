@@ -21,8 +21,20 @@ const h = (fn) => (req, res, next) =>
     console.error(e);
     res.status(500).json({ error: "Server error" });
   });
-const one = async (text, params) => (await pool.query(text, params)).rows[0];
-const many = async (text, params) => (await pool.query(text, params)).rows;
+// retry once on a dropped / sleeping database connection (Neon free tier wakes up slowly)
+const q = async (text, params) => {
+  try {
+    return await pool.query(text, params);
+  } catch (e) {
+    if (/terminated|ECONNRESET|ETIMEDOUT|timeout|57P01|08006|08003|ENOTFOUND|EAI_AGAIN/i.test(`${e.code} ${e.message}`)) {
+      await new Promise((r) => setTimeout(r, 800));
+      return await pool.query(text, params);
+    }
+    throw e;
+  }
+};
+const one = async (text, params) => (await q(text, params)).rows[0];
+const many = async (text, params) => (await q(text, params)).rows;
 const num = (v) => (/^\d+$/.test(String(v)) ? Number(v) : 0);
 const pad = (n) => String(n).padStart(4, "0");
 
