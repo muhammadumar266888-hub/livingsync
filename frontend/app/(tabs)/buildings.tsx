@@ -1,12 +1,19 @@
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { Alert, Platform, Text, View } from "react-native";
 import { api, dateStr, METHOD_LABEL, money } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
-import { Avatar, Badge, Btn, C, Card, Chip, Empty, ErrorText, H2, Muted, Row, Screen } from "../../components/ui";
+import { Avatar, Badge, Btn, C, Card, Chip, Empty, ErrorText, H2, Input, Muted, Row, Screen } from "../../components/ui";
 
 const STATUS: Record<string, [string, string]> = { unpaid: ["Fee unpaid", C.red], submitted: ["Verify fee", C.amber], paid: ["Active", C.green] };
 
+const confirmDo = (title: string, msg: string): Promise<boolean> =>
+  Platform.OS === "web"
+    ? Promise.resolve((window as any).confirm(`${title}\n\n${msg}`))
+    : new Promise((resolve) => Alert.alert(title, msg, [{ text: "Cancel", style: "cancel", onPress: () => resolve(false) }, { text: "Delete", style: "destructive", onPress: () => resolve(true) }]));
+
 export default function Buildings() {
+  const [editId, setEditId] = useState<string | null>(null);
+  const [ef, setEf] = useState({ name: "", feeAmount: "" });
   const { data: list, error, reload } = useLoad<any[]>(() => api("/super/buildings"), []);
   const [filter, setFilter] = useState("all");
   const [err, setErr] = useState("");
@@ -15,6 +22,27 @@ export default function Buildings() {
     setErr("");
     try {
       await api(`/super/buildings/${id}/${action}`, "POST", body);
+      reload();
+    } catch (e: any) {
+      setErr(e.message);
+    }
+  };
+
+  const saveEdit = async (b: any) => {
+    setErr("");
+    try {
+      await api(`/super/buildings/${b.buildingId}`, "PATCH", { name: ef.name, feeAmount: ef.feeAmount });
+      setEditId(null);
+      reload();
+    } catch (e: any) {
+      setErr(e.message);
+    }
+  };
+  const remove = async (b: any) => {
+    if (!(await confirmDo(`Delete ${b.building}?`, "This permanently deletes the building with all its admins, residents, invoices, complaints and parking. It cannot be undone."))) return;
+    setErr("");
+    try {
+      await api(`/super/buildings/${b.buildingId}`, "DELETE");
       reload();
     } catch (e: any) {
       setErr(e.message);
@@ -65,6 +93,21 @@ export default function Buildings() {
             {b.status === "unpaid" && (
               <Row style={{ marginTop: 12 }}>
                 <Btn small kind="outline" title="Mark paid (cash)" onPress={() => act(b.buildingId, "approve-fee", { method: "cash" })} />
+              </Row>
+            )}
+            {editId === String(b.buildingId) ? (
+              <View style={{ marginTop: 12 }}>
+                <Input label="Building name" value={ef.name} onChangeText={(v) => setEf({ ...ef, name: v })} />
+                <Input label="Registration fee (Rs)" value={ef.feeAmount} onChangeText={(v) => setEf({ ...ef, feeAmount: v })} keyboardType="numeric" />
+                <Row>
+                  <Btn small kind="green" icon="checkmark" title="Save" onPress={() => saveEdit(b)} />
+                  <Btn small kind="outline" title="Cancel" onPress={() => setEditId(null)} />
+                </Row>
+              </View>
+            ) : (
+              <Row style={{ marginTop: 12 }}>
+                <Btn small kind="ghost" icon="create-outline" title="Edit" onPress={() => { setEditId(String(b.buildingId)); setEf({ name: b.building, feeAmount: String(b.amount) }); }} />
+                <Btn small kind="red" icon="trash-outline" title="Delete" onPress={() => remove(b)} />
               </Row>
             )}
           </Card>
