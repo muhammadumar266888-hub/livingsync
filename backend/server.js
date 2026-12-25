@@ -94,7 +94,7 @@ const getSettings = async (buildingId) => {
 const getPlatform = async () => {
   const rows = await many("select key, value from platform_settings");
   const m = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  return { feeAmount: Number(m.feeAmount || 5000), easypaisaNumber: m.easypaisaNumber, jazzcashNumber: m.jazzcashNumber, cashNote: m.cashNote };
+  return { feeAmount: Number(m.feeAmount || 2500), easypaisaNumber: m.easypaisaNumber, jazzcashNumber: m.jazzcashNumber, cashNote: m.cashNote };
 };
 const feeOut = (b) => ({
   buildingId: String(b.id),
@@ -112,7 +112,7 @@ const feeOut = (b) => ({
 async function seed() {
   await pool.query(
     `insert into platform_settings(key, value) values
-      ('feeAmount', '5000'),
+      ('feeAmount', '2500'),
       ('easypaisaNumber', '0300-1111111'),
       ('jazzcashNumber', '0301-1111111'),
       ('cashNote', 'Pay cash at the LivingSync office')
@@ -163,7 +163,7 @@ async function seed() {
   await pool.query("update parking set user_id = $1 where label = 'P-2' and building_id = $2", [sara.id, b.id]);
   const month = new Date().toISOString().slice(0, 7);
   await pool.query(
-    "insert into invoices(user_id, month, amount, due_date) select id, $1::text, 5000, $2::text from users where role = 'resident'",
+    "insert into invoices(user_id, month, amount, due_date) select id, $1::text, 2500, $2::text from users where role = 'resident'",
     [month, `${month}-10`]
   );
   console.log("Seeded demo data");
@@ -449,16 +449,16 @@ app.get("/api/super/stats", superAuth, h(async (_req, res) => {
     (select count(*)::int from buildings where fee_status = 'submitted') as to_verify,
     (select count(*)::int from buildings where fee_status = 'unpaid') as unpaid,
     (select coalesce(sum(fee_amount), 0)::int from buildings where fee_status = 'paid') as collected,
-    (select count(*)::int from users where role = 'resident') as residents`);
-  res.json({ total: s.total, active: s.active, toVerify: s.to_verify, unpaid: s.unpaid, collected: s.collected, residents: s.residents });
+    (select count(*)::int from users where role = 'admin') as admins`);
+  res.json({ total: s.total, active: s.active, toVerify: s.to_verify, unpaid: s.unpaid, collected: s.collected, admins: s.admins });
 }));
 
 app.get("/api/super/buildings", superAuth, h(async (_req, res) => {
   const rows = await many(`select b.*,
-    (select count(*)::int from users u where u.building_id = b.id and u.role = 'resident') as residents,
+    (select count(*)::int from users u where u.building_id = b.id and u.role = 'admin') as admin_count,
     (select string_agg(u.name || ' (' || u.email || ')', ', ') from users u where u.building_id = b.id and u.role = 'admin') as admins
     from buildings b order by b.id desc`);
-  res.json(rows.map((b) => ({ ...feeOut(b), residents: b.residents, admins: b.admins || "-", createdAt: b.created_at })));
+  res.json(rows.map((b) => ({ ...feeOut(b), adminCount: b.admin_count, admins: b.admins || "-", createdAt: b.created_at })));
 }));
 
 app.post("/api/super/buildings/:id/approve-fee", superAuth, h(async (req, res) => {
