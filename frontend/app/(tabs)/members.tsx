@@ -1,10 +1,19 @@
 import React, { useState } from "react";
-import { View } from "react-native";
+import { Alert, Platform, View } from "react-native";
+import { useAuth } from "../../lib/auth";
 import { api } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
 import { Avatar, Badge, Btn, C, Card, Chip, Empty, ErrorText, H2, Input, Muted, Row, Screen, SectionTitle, Success } from "../../components/ui";
 
+const confirmDo = (title: string, msg: string): Promise<boolean> =>
+  Platform.OS === "web"
+    ? Promise.resolve((window as any).confirm(`${title}\n\n${msg}`))
+    : new Promise((resolve) => Alert.alert(title, msg, [{ text: "Cancel", style: "cancel", onPress: () => resolve(false) }, { text: "Delete", style: "destructive", onPress: () => resolve(true) }]));
+
 export default function Members() {
+  const { user: me } = useAuth();
+  const [editId, setEditId] = useState<string | null>(null);
+  const [ef, setEf] = useState({ name: "", email: "", flat: "", password: "" });
   const { data: list, error, reload } = useLoad<any[]>(() => api("/members"), []);
   const [role, setRole] = useState<"resident" | "admin">("resident");
   const [f, setF] = useState({ name: "", email: "", flat: "", password: "" });
@@ -26,6 +35,35 @@ export default function Members() {
       setErr(e.message);
     }
     setBusy(false);
+  };
+
+  const startEdit = (u: any) => {
+    setEditId(String(u.id));
+    setEf({ name: u.name, email: u.email, flat: u.role === "resident" ? u.flat || "" : "", password: "" });
+    setErr("");
+    setMsg("");
+  };
+  const saveEdit = async (u: any) => {
+    setErr("");
+    try {
+      await api(`/users/${u.id}`, "PATCH", { ...ef, email: ef.email.trim() });
+      setEditId(null);
+      setMsg(`${ef.name} was updated.`);
+      reload();
+    } catch (e: any) {
+      setErr(e.message);
+    }
+  };
+  const remove = async (u: any) => {
+    if (!(await confirmDo(`Delete ${u.name}?`, "This removes the account and all of their invoices and complaints. It cannot be undone."))) return;
+    setErr("");
+    try {
+      await api(`/users/${u.id}`, "DELETE");
+      setMsg(`${u.name} was deleted.`);
+      reload();
+    } catch (e: any) {
+      setErr(e.message);
+    }
   };
 
   return (
@@ -60,6 +98,23 @@ export default function Members() {
             </Row>
             <Badge text={u.role === "admin" ? "Admin" : "Resident"} color={u.role === "admin" ? C.primary : C.green} />
           </Row>
+          {editId === String(u.id) ? (
+            <View style={{ marginTop: 12 }}>
+              <Input label="Full name" value={ef.name} onChangeText={(v) => setEf({ ...ef, name: v })} />
+              <Input label="Email" value={ef.email} onChangeText={(v) => setEf({ ...ef, email: v })} autoCapitalize="none" keyboardType="email-address" />
+              {u.role === "resident" && <Input label="Flat / House no." value={ef.flat} onChangeText={(v) => setEf({ ...ef, flat: v })} />}
+              <Input label="New password (leave empty to keep the old one)" value={ef.password} onChangeText={(v) => setEf({ ...ef, password: v })} />
+              <Row>
+                <Btn small kind="green" icon="checkmark" title="Save" onPress={() => saveEdit(u)} />
+                <Btn small kind="outline" title="Cancel" onPress={() => setEditId(null)} />
+              </Row>
+            </View>
+          ) : (
+            <Row style={{ marginTop: 10 }}>
+              <Btn small kind="ghost" icon="create-outline" title="Edit" onPress={() => startEdit(u)} />
+              {String(u.id) !== String(me?.id) && <Btn small kind="red" icon="trash-outline" title="Delete" onPress={() => remove(u)} />}
+            </Row>
+          )}
         </Card>
       ))}
     </Screen>
