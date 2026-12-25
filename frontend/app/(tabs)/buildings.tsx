@@ -47,7 +47,7 @@ export default function Buildings() {
                 <Avatar name={b.building} color={color} />
                 <View style={{ flex: 1 }}>
                   <H2>{b.building}</H2>
-                  <Muted>{b.residents} resident(s) · registered {dateStr(b.createdAt).split(",")[0]}</Muted>
+                  <Muted>{b.adminCount} admin(s) · registered {dateStr(b.createdAt).split(",")[0]}</Muted>
                 </View>
               </Row>
               <Badge text={label} color={color} />
