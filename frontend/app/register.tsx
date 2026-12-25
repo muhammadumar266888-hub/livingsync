@@ -33,7 +33,14 @@ export default function Register() {
   const set = (k: string) => (v: string) => setF({ ...f, [k]: v });
 
   useEffect(() => {
-    api("/buildings").then(setBuildings).catch((e) => setErr(e.message));
+    const loadBuildings = (retry = true) =>
+      api("/buildings")
+        .then((b) => {
+          setBuildings(b);
+          setErr("");
+        })
+        .catch((e) => (retry ? setTimeout(() => loadBuildings(false), 1500) : setErr(e.message)));
+    loadBuildings();
     api("/platform").then((p) => setFee(p.feeAmount)).catch(() => {});
   }, []);
 
