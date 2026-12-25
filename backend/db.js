@@ -13,7 +13,14 @@ try {
   url = u.toString();
 } catch {}
 
-export const pool = new pg.Pool({ connectionString: url, ssl: local ? false : { rejectUnauthorized: false }, max: 5 });
+export const pool = new pg.Pool({
+  connectionString: url,
+  ssl: local ? false : { rejectUnauthorized: false },
+  max: 3,
+  idleTimeoutMillis: 10000, // drop idle connections before Neon / Vercel kills them
+  connectionTimeoutMillis: 20000, // give a sleeping Neon database time to wake up
+});
+pool.on("error", (e) => console.error("pg pool error", e.message)); // never crash on a dropped idle connection
 
 export async function initDb() {
   await pool.query(`
