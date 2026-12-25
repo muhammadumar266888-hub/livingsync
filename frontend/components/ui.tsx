@@ -33,6 +33,17 @@ export const C = {
 
 const FONT: string | undefined = Platform.OS === "web" ? "'Plus Jakarta Sans', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" : undefined;
 
+if (Platform.OS === "web" && typeof document !== "undefined" && !document.getElementById("ls-font")) {
+  const l = document.createElement("link");
+  l.id = "ls-font";
+  l.rel = "stylesheet";
+  l.href = "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap";
+  document.head.appendChild(l);
+  const st = document.createElement("style");
+  st.textContent = "body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}input,textarea,select,button{font-family:inherit}input:focus,textarea:focus{outline:none!important;border-color:#4f46e5!important;box-shadow:0 0 0 4px rgba(79,70,229,.14)}[role=button]{transition:transform .12s ease,filter .12s ease}[role=button]:hover{filter:brightness(1.04)}[role=button]:active{transform:scale(.98)}";
+  document.head.appendChild(st);
+}
+
 const shadow = { shadowColor: "#0f172a", shadowOpacity: 0.07, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 3 };
 
 /* ------------------------------ layout ------------------------------ */
