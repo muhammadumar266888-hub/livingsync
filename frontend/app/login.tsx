@@ -28,6 +28,9 @@ export default function Login() {
     <AuthShell title="Welcome back" subtitle="Sign in to your account">
       <Input label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder="you@email.com" />
       <Input label="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="Your password" onSubmitEditing={go} />
+      <Link href="/forgot" style={{ color: C.primary, fontWeight: "700", fontSize: 14, alignSelf: "flex-end", marginBottom: 10 }}>
+        Forgot password?
+      </Link>
       <ErrorText text={err} />
       <View style={{ marginTop: 6 }}>
         <Btn title={busy ? "Signing in..." : "Sign in"} onPress={go} disabled={busy} full />

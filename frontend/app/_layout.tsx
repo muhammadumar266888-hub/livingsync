@@ -11,7 +11,7 @@ function Guard() {
 
   useEffect(() => {
     if (loading) return;
-    const inAuth = segments[0] === "login" || segments[0] === "register";
+    const inAuth = segments[0] === "login" || segments[0] === "register" || segments[0] === "forgot";
     if (!user && !inAuth) router.replace("/login");
     else if (user && inAuth) router.replace("/");
   }, [user, loading, segments]);

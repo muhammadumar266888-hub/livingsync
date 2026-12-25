@@ -6,6 +6,42 @@ import { useLoad } from "../../lib/useLoad";
 import { PdfButton } from "../../components/PdfButton";
 import { Avatar, Btn, C, Card, ErrorText, H2, Input, Muted, Receipt, Row, Screen, Success } from "../../components/ui";
 
+function ChangePassword() {
+  const { changePassword } = useAuth();
+  const [p, setP] = useState({ current: "", next: "", again: "" });
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    setErr("");
+    setMsg("");
+    if (p.next.length < 6) return setErr("Password must be at least 6 characters");
+    if (p.next !== p.again) return setErr("The two passwords do not match");
+    setBusy(true);
+    try {
+      await changePassword(p.current, p.next);
+      setP({ current: "", next: "", again: "" });
+      setMsg("Password changed");
+    } catch (e: any) {
+      setErr(e.message);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <Card>
+      <H2>Change password</H2>
+      <Input label="Current password" value={p.current} onChangeText={(v) => setP({ ...p, current: v })} secureTextEntry />
+      <Input label="New password" value={p.next} onChangeText={(v) => setP({ ...p, next: v })} secureTextEntry placeholder="At least 6 characters" />
+      <Input label="Confirm new password" value={p.again} onChangeText={(v) => setP({ ...p, again: v })} secureTextEntry onSubmitEditing={save} />
+      <Success text={msg} />
+      <ErrorText text={err} />
+      <Btn title={busy ? "Please wait..." : "Change password"} icon="key-outline" onPress={save} disabled={busy} />
+    </Card>
+  );
+}
+
 export default function Account() {
   const { user, logout } = useAuth();
   const sup = user?.role === "superadmin";
@@ -92,6 +128,8 @@ export default function Account() {
           <Btn title="Save changes" icon="save-outline" onPress={save} />
         </Card>
       )}
+
+      <ChangePassword />
 
       <Btn title="Sign out" icon="log-out-outline" kind="outline" onPress={logout} full />
     </Screen>

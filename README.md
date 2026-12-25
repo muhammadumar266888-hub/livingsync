@@ -36,7 +36,7 @@ npx expo start --web
 |---|---|
 | `DATABASE_URL` | Neon Postgres connection string (remove `&channel_binding=require` if present) |
 | `JWT_SECRET` | long random string |
-| `SUPER_EMAIL` / `SUPER_PASSWORD` | super admin login (created / updated automatically on start) |
+| `SUPER_EMAIL` / `SUPER_PASSWORD` | super admin login. Applied when the value changes, so if the super admin forgets the password: change `SUPER_PASSWORD` and redeploy |
 | `SEED_DEMO` | optional, `true` creates a demo building (testing only) |
 
 ## Deploy on Vercel (two projects from this one repo)

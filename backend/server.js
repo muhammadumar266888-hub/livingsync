@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import express from "express";
 import cors from "cors";
 import bcrypt from "bcryptjs";
@@ -130,19 +131,24 @@ async function seed() {
   }
 
   // the platform owner account (no building). Set SUPER_EMAIL + SUPER_PASSWORD in the environment.
+  // They are applied only when their value changes, so a password reset from the app is not undone on the next start.
   const sEmail = (process.env.SUPER_EMAIL || "").trim().toLowerCase();
   const sPass = process.env.SUPER_PASSWORD || "";
   const existing = await one("select * from users where role = 'superadmin' order by id limit 1");
-  if (sEmail && sPass) {
+  const envKey = crypto.createHmac("sha256", SECRET).update(`${sEmail}\n${sPass}`).digest("hex");
+  const applied = (await one("select value from platform_settings where key = 'superEnvApplied'"))?.value;
+  if (sEmail && sPass && !(existing && applied === envKey)) {
+    let ok = true;
     if (!existing) {
-      if (await one("select 1 from users where lower(email) = $1", [sEmail])) console.warn(`SUPER_EMAIL ${sEmail} is already used by a normal account; super admin not created`);
+      if (await one("select 1 from users where lower(email) = $1", [sEmail])) console.warn(`SUPER_EMAIL ${sEmail} is already used by a normal account; super admin not created`), (ok = false);
       else await pool.query("insert into users(name, email, password_hash, flat, role) values ('Super Admin', $1, $2, 'HQ', 'superadmin')", [sEmail, bcrypt.hashSync(sPass, 10)]);
     } else {
       const clash = existing.email.toLowerCase() !== sEmail && (await one("select 1 from users where lower(email) = $1 and id <> $2", [sEmail, existing.id]));
-      if (clash) console.warn(`SUPER_EMAIL ${sEmail} is already used by a normal account; super admin not changed`);
+      if (clash) console.warn(`SUPER_EMAIL ${sEmail} is already used by a normal account; super admin not changed`), (ok = false);
       else if (existing.email.toLowerCase() !== sEmail || !bcrypt.compareSync(sPass, existing.password_hash))
-        await pool.query("update users set email = $2, password_hash = $3 where id = $1", [existing.id, sEmail, bcrypt.hashSync(sPass, 10)]);
+        await pool.query("update users set email = $2, password_hash = $3, token_version = token_version + 1 where id = $1", [existing.id, sEmail, bcrypt.hashSync(sPass, 10)]);
     }
+    if (ok) await pool.query("insert into platform_settings(key, value) values ('superEnvApplied', $1) on conflict (key) do update set value = excluded.value", [envKey]);
   } else if (!existing) {
     console.warn("No super admin yet: set SUPER_EMAIL and SUPER_PASSWORD, then restart.");
   }
@@ -179,13 +185,16 @@ const ensureReady = () =>
 app.use(h(async (_req, _res, next) => { await ensureReady(); next(); }));
 
 // ---------- auth ----------
-const sign = (u) => jwt.sign({ id: u.id }, SECRET, { expiresIn: "30d" });
+// new password: closes the forgot-password request and signs out old sessions
+const setPassword = (id, password) =>
+  pool.query("update users set password_hash = $2, token_version = token_version + 1, reset_requested_at = null where id = $1", [id, bcrypt.hashSync(password, 10)]);
+const sign = (u) => jwt.sign({ id: u.id, v: u.token_version }, SECRET, { expiresIn: "30d" });
 const authAny = async (req, res, next) => {
   try {
     const token = (req.headers.authorization || "").replace("Bearer ", "");
-    const { id } = jwt.verify(token, SECRET);
+    const { id, v } = jwt.verify(token, SECRET);
     const user = await one(`${USER_SQL} where u.id = $1`, [id]);
-    if (!user) throw new Error("no user");
+    if (!user || (v || 0) !== user.token_version) throw new Error("no user"); // old sessions end after a password reset
     req.user = user;
     next();
   } catch {
@@ -243,6 +252,27 @@ app.post("/api/auth/login", h(async (req, res) => {
   const { email, password } = req.body || {};
   const u = await one(`${USER_SQL} where lower(u.email) = lower($1)`, [String(email || "")]);
   if (!u || !bcrypt.compareSync(password || "", u.password_hash)) return res.status(400).json({ error: "Wrong email or password" });
+  if (u.reset_requested_at) await pool.query("update users set reset_requested_at = null where id = $1", [u.id]); // remembered it after all
+  res.json({ token: sign(u), user: userOut(u) });
+}));
+
+// ---------- forgot password ----------
+// Marks the account. A resident's request shows up for the building admin, a building admin's for the super admin;
+// they set a new password and hand it over. (Super admin: change SUPER_PASSWORD in the environment and redeploy.)
+app.post("/api/auth/forgot", h(async (req, res) => {
+  const email = String(req.body?.email || "").trim();
+  if (!email) return res.status(400).json({ error: "Enter your email" });
+  await pool.query("update users set reset_requested_at = now() where lower(email) = lower($1) and role <> 'superadmin'", [email]);
+  res.json({ ok: true }); // same answer whether or not the account exists
+}));
+
+// everyone can change their own password while signed in
+app.post("/api/auth/password", authAny, h(async (req, res) => {
+  const password = String(req.body?.password || "");
+  if (!bcrypt.compareSync(String(req.body?.current || ""), req.user.password_hash)) return res.status(400).json({ error: "Current password is wrong" });
+  if (password.length < 6) return res.status(400).json({ error: "Password must be at least 6 characters" });
+  await setPassword(req.user.id, password);
+  const u = await one(`${USER_SQL} where u.id = $1`, [req.user.id]);
   res.json({ token: sign(u), user: userOut(u) });
 }));
 
@@ -264,7 +294,7 @@ app.get("/api/users", auth, adminOnly, h(async (req, res) => {
 
 // all people of this building (admins + residents)
 app.get("/api/members", auth, adminOnly, h(async (req, res) => {
-  res.json((await many(`${USER_SQL} where u.building_id = $1 order by (u.role = 'admin') desc, u.id`, [req.user.building_id])).map(userOut));
+  res.json((await many(`${USER_SQL} where u.building_id = $1 order by (u.role = 'admin') desc, u.id`, [req.user.building_id])).map((u) => ({ ...userOut(u), resetRequested: !!u.reset_requested_at })));
 }));
 
 // building admin creates another admin or a resident inside the same building
@@ -289,11 +319,15 @@ app.patch("/api/users/:id", auth, adminOnly, h(async (req, res) => {
   const name = String(req.body?.name ?? u.name).trim();
   const email = String(req.body?.email ?? u.email).trim();
   const flat = u.role === "admin" ? u.flat : String(req.body?.flat ?? u.flat).trim();
+  const password = String(req.body?.password || "");
   if (!name || !email) return res.status(400).json({ error: "Name and email are required" });
+  if (password && password.length < 6) return res.status(400).json({ error: "Password must be at least 6 characters" });
   if (u.role === "resident" && !flat) return res.status(400).json({ error: "Flat / house number is required" });
   if (await one("select 1 from users where lower(email) = lower($1) and id <> $2", [email, id])) return res.status(400).json({ error: "Email already registered" });
   await pool.query("update users set name = $2, email = $3, flat = $4 where id = $1", [id, name, email, flat]);
-  if (req.body?.password) await pool.query("update users set password_hash = $2 where id = $1", [id, bcrypt.hashSync(String(req.body.password), 8)]);
+  if (password && String(id) === String(req.user.id)) await pool.query("update users set password_hash = $2 where id = $1", [id, bcrypt.hashSync(password, 10)]); // keep me signed in
+  else if (password) await setPassword(id, password);
+  else if (req.body?.ignoreReset) await pool.query("update users set reset_requested_at = null where id = $1", [id]);
   res.json(userOut(await one(`${USER_SQL} where u.id = $1`, [id])));
 }));
 
@@ -313,6 +347,7 @@ app.get("/api/stats", auth, adminOnly, h(async (req, res) => {
       (select count(*)::int from invoices i join users u on u.id = i.user_id where u.building_id = $1 and i.status = 'submitted') as to_verify,
       (select coalesce(sum(i.amount), 0)::int from invoices i join users u on u.id = i.user_id where u.building_id = $1 and i.status = 'paid') as collected,
       (select count(*)::int from complaints c join users u on u.id = c.user_id where u.building_id = $1 and c.status <> 'resolved') as open_complaints,
+      (select count(*)::int from users where building_id = $1 and reset_requested_at is not null) as reset_requests,
       (select count(*)::int from parking where building_id = $1) as parking_total,
       (select count(*)::int from parking where building_id = $1 and user_id is not null) as parking_assigned`,
     [req.user.building_id]
@@ -323,6 +358,7 @@ app.get("/api/stats", auth, adminOnly, h(async (req, res) => {
     toVerify: s.to_verify,
     collected: s.collected,
     openComplaints: s.open_complaints,
+    resetRequests: s.reset_requests,
     parkingTotal: s.parking_total,
     parkingAssigned: s.parking_assigned,
   });
@@ -474,8 +510,20 @@ app.get("/api/super/stats", superAuth, h(async (_req, res) => {
     (select count(*)::int from buildings where fee_status = 'unpaid') as unpaid,
     (select coalesce(sum(fee_amount), 0)::int from buildings where fee_status = 'paid') as collected,
     (select count(*)::int from users where role = 'admin') as admins`);
-  const adminList = await many("select u.name, u.email, b.name as building from users u join buildings b on b.id = u.building_id where u.role = 'admin' order by b.id desc, u.id");
+  const adminList = await many("select u.id, u.name, u.email, b.name as building, (u.reset_requested_at is not null) as \"resetRequested\" from users u join buildings b on b.id = u.building_id where u.role = 'admin' order by b.id desc, u.id");
   res.json({ total: s.total, active: s.active, toVerify: s.to_verify, unpaid: s.unpaid, collected: s.collected, admins: s.admins, adminList });
+}));
+
+// super admin sets a new password for a building admin, or ignores the request (no password sent)
+app.patch("/api/super/admins/:id", superAuth, h(async (req, res) => {
+  const id = num(req.params.id);
+  if (!(await one("select 1 from users where id = $1 and role = 'admin'", [id]))) return res.status(404).json({ error: "Admin not found" });
+  const password = String(req.body?.password || "");
+  if (!password && !req.body?.ignoreReset) return res.status(400).json({ error: "Enter a new password" });
+  if (password && password.length < 6) return res.status(400).json({ error: "Password must be at least 6 characters" });
+  if (password) await setPassword(id, password);
+  else await pool.query("update users set reset_requested_at = null where id = $1", [id]);
+  res.json({ ok: true });
 }));
 
 app.patch("/api/super/buildings/:id", superAuth, h(async (req, res) => {

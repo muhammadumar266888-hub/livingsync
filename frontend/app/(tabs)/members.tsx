@@ -3,7 +3,7 @@ import { Alert, Platform, View } from "react-native";
 import { useAuth } from "../../lib/auth";
 import { api } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
-import { Avatar, Badge, Btn, C, Card, Chip, Empty, ErrorText, H2, Input, Muted, Row, Screen, SectionTitle, Success } from "../../components/ui";
+import { Avatar, Badge, Banner, Btn, C, Card, Chip, Empty, ErrorText, H2, Input, Muted, Row, Screen, SectionTitle, Success } from "../../components/ui";
 
 const confirmDo = (title: string, msg: string): Promise<boolean> =>
   Platform.OS === "web"
@@ -54,6 +54,15 @@ export default function Members() {
       setErr(e.message);
     }
   };
+  const ignoreReset = async (u: any) => {
+    setErr("");
+    try {
+      await api(`/users/${u.id}`, "PATCH", { ignoreReset: true });
+      reload();
+    } catch (e: any) {
+      setErr(e.message);
+    }
+  };
   const remove = async (u: any) => {
     if (!(await confirmDo(`Delete ${u.name}?`, "This removes the account and all of their invoices and complaints. It cannot be undone."))) return;
     setErr("");
@@ -67,7 +76,7 @@ export default function Members() {
   };
 
   return (
-    <Screen title="Members" subtitle="Add admins and residents to your building" onRefresh={reload}>
+    <Screen title="Members" subtitle="Add, edit or delete the admins and residents of your building" onRefresh={reload}>
       <Card>
         <H2>Add a member</H2>
         <Row style={{ marginBottom: 14 }}>
@@ -98,6 +107,7 @@ export default function Members() {
             </Row>
             <Badge text={u.role === "admin" ? "Admin" : "Resident"} color={u.role === "admin" ? C.primary : C.green} />
           </Row>
+          {u.resetRequested && <Banner kind="warn" text="Forgot password. Tap Edit, set a new password and share it with them." />}
           {editId === String(u.id) ? (
             <View style={{ marginTop: 12 }}>
               <Input label="Full name" value={ef.name} onChangeText={(v) => setEf({ ...ef, name: v })} />
@@ -113,6 +123,7 @@ export default function Members() {
             <Row style={{ marginTop: 10 }}>
               <Btn small kind="ghost" icon="create-outline" title="Edit" onPress={() => startEdit(u)} />
               {String(u.id) !== String(me?.id) && <Btn small kind="red" icon="trash-outline" title="Delete" onPress={() => remove(u)} />}
+              {u.resetRequested && <Btn small kind="outline" title="Ignore request" onPress={() => ignoreReset(u)} />}
             </Row>
           )}
         </Card>

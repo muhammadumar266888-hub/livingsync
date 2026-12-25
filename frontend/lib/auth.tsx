@@ -17,6 +17,7 @@ type Ctx = {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (b: any) => Promise<void>;
+  changePassword: (current: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 };
@@ -51,6 +52,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         login: async (email, password) => finish(await api("/auth/login", "POST", { email, password })),
         register: async (b) => finish(await api("/auth/register", "POST", b)),
+        // old sessions end, this device gets a new token
+        changePassword: async (current, password) => finish(await api("/auth/password", "POST", { current, password })),
         logout: async () => {
           await AsyncStorage.removeItem(TOKEN_KEY);
           setUser(null);

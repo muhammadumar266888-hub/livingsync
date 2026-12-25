@@ -47,6 +47,10 @@ export async function initDb() {
       role text not null default 'resident'
     );
     alter table users add column if not exists building_id int references buildings(id) on delete cascade;
+    -- goes up when the password is reset, which signs out every old session
+    alter table users add column if not exists token_version int not null default 0;
+    -- forgot password: set when the person asks for a new password, cleared when it is handled
+    alter table users add column if not exists reset_requested_at timestamptz;
     create sequence if not exists receipt_seq;
     create table if not exists invoices (
       id serial primary key,

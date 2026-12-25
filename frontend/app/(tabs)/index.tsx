@@ -4,7 +4,7 @@ import { useAuth } from "../../lib/auth";
 import { api, dateStr, METHOD_LABEL, money } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
 import { PdfButton } from "../../components/PdfButton";
-import { Badge, Banner, Btn, C, Card, Chip, Empty, ErrorText, H2, Input, Muted, Receipt, Row, Screen, Tile, Tiles } from "../../components/ui";
+import { Badge, Banner, Btn, C, Card, Chip, Empty, ErrorText, H2, Input, Muted, Receipt, Row, Screen, Success, Tile, Tiles } from "../../components/ui";
 
 const STATUS: Record<string, [string, string]> = {
   unpaid: ["Unpaid", C.red],
@@ -39,16 +39,59 @@ function SuperOverview() {
       {s && s.adminList && s.adminList.length > 0 && (
         <Card style={{ marginTop: 12 }}>
           <H2>Building admins</H2>
-          {s.adminList.map((a: any, i: number) => (
-            <View key={i} style={{ paddingVertical: 8 }}>
-              <Text style={{ fontWeight: "700", fontSize: 15 }}>{a.name}</Text>
-              <Muted>{a.email} · {a.building}</Muted>
-            </View>
+          {s.adminList.map((a: any) => (
+            <AdminRow key={a.id} a={a} onChanged={reload} />
           ))}
         </Card>
       )}
       {s && s.toVerify > 0 && <Banner kind="warn" text={`${s.toVerify} building fee payment(s) are waiting for you. Open the Buildings tab to confirm.`} />}
     </Screen>
+  );
+}
+
+// one building admin: the super admin can set a new password here
+function AdminRow({ a, onChanged }: { a: any; onChanged: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+
+  const send = async (body: any, done: string) => {
+    setErr("");
+    setMsg("");
+    try {
+      await api(`/super/admins/${a.id}`, "PATCH", body);
+      setMsg(done);
+      setOpen(false);
+      setPassword("");
+      onChanged();
+    } catch (e: any) {
+      setErr(e.message);
+    }
+  };
+
+  return (
+    <View style={{ paddingVertical: 8 }}>
+      <Text style={{ fontWeight: "700", fontSize: 15 }}>{a.name}</Text>
+      <Muted>{a.email} · {a.building}</Muted>
+      {a.resetRequested && <Banner kind="warn" text="Forgot password. Set a new one and share it with them." />}
+      <Success text={msg} />
+      <ErrorText text={err} />
+      {open ? (
+        <View style={{ marginTop: 8 }}>
+          <Input label="New password (share it with them)" value={password} onChangeText={setPassword} />
+          <Row>
+            <Btn small kind="green" icon="checkmark" title="Save" onPress={() => (password ? send({ password }, "New password saved.") : setErr("Enter a new password"))} />
+            <Btn small kind="outline" title="Cancel" onPress={() => setOpen(false)} />
+          </Row>
+        </View>
+      ) : (
+        <Row style={{ marginTop: 8 }}>
+          <Btn small kind="ghost" icon="key-outline" title="Set new password" onPress={() => setOpen(true)} />
+          {a.resetRequested && <Btn small kind="outline" title="Ignore request" onPress={() => send({ ignoreReset: true }, "")} />}
+        </Row>
+      )}
+    </View>
   );
 }
 
@@ -70,6 +113,7 @@ function AdminOverview() {
             <Tile label="Parking assigned" value={`${s.parkingAssigned}/${s.parkingTotal}`} icon="car" />
           </Tiles>
           {s.toVerify > 0 && <Banner kind="warn" text={`${s.toVerify} payment(s) need your approval in the Invoices tab.`} />}
+          {s.resetRequests > 0 && <Banner kind="warn" text={`${s.resetRequests} member(s) forgot their password. Set a new one in the Members tab.`} />}
           {s.openComplaints > 0 && <Banner kind="info" text={`${s.openComplaints} complaint(s) are still open.`} />}
         </>
       )}
