@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   RefreshControl,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -30,7 +31,9 @@ export const C = {
   amberSoft: "#fffbeb",
 };
 
-const shadow = { shadowColor: "#0f172a", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 };
+const FONT: string | undefined = Platform.OS === "web" ? "'Plus Jakarta Sans', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" : undefined;
+
+const shadow = { shadowColor: "#0f172a", shadowOpacity: 0.07, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 3 };
 
 /* ------------------------------ layout ------------------------------ */
 export function Screen({
@@ -190,7 +193,7 @@ export function Btn({
       ]}
     >
       {icon ? <Ionicons name={icon} size={small ? 15 : 17} color={fg} style={{ marginRight: 6 }} /> : null}
-      <Text style={{ color: fg, fontWeight: "700", fontSize: small ? 13 : 15 }}>{title}</Text>
+      <Text style={{ fontFamily: FONT, color: fg, fontWeight: "700", fontSize: small ? 13 : 15 }}>{title}</Text>
     </TouchableOpacity>
   );
 }
@@ -226,12 +229,12 @@ export function Tile({ label, value, icon, color = C.primary }: { label: string;
   return (
     <View style={[s.card, { width: "48.5%", marginBottom: 12 }]}>
       {icon ? (
-        <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: color + "1a", alignItems: "center", justifyContent: "center", marginBottom: 10 }}>
-          <Ionicons name={icon} size={19} color={color} />
+        <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: color + "1a", alignItems: "center", justifyContent: "center", marginBottom: 10 }}>
+          <Ionicons name={icon} size={21} color={color} />
         </View>
       ) : null}
-      <Text style={{ fontSize: 22, fontWeight: "800", color: C.text }}>{value}</Text>
-      <Text style={{ color: C.muted, fontSize: 12.5, marginTop: 2 }}>{label}</Text>
+      <Text style={{ fontFamily: FONT, fontSize: 26, fontWeight: "800", color: C.text, letterSpacing: -0.5 }}>{value}</Text>
+      <Text style={{ fontFamily: FONT, color: C.muted, fontSize: 13, marginTop: 2, fontWeight: "500" }}>{label}</Text>
     </View>
   );
 }
@@ -257,13 +260,13 @@ export function Receipt({ lines, title = "Receipt" }: { lines: [string, string][
 }
 
 const s = StyleSheet.create({
-  h1: { fontSize: 26, fontWeight: "800", color: C.text, letterSpacing: -0.3 },
-  h2: { fontSize: 16, fontWeight: "700", color: C.text, marginBottom: 6, flexShrink: 1 },
-  section: { fontSize: 13, fontWeight: "700", color: C.muted, textTransform: "uppercase", letterSpacing: 0.8, marginTop: 8, marginBottom: 10 },
-  card: { backgroundColor: C.card, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: C.border, ...shadow },
-  label: { fontSize: 13, color: C.text, marginBottom: 6, fontWeight: "600" },
-  input: { backgroundColor: "#f8fafc", borderWidth: 1.5, borderColor: C.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, color: C.text },
-  btn: { flexDirection: "row", paddingVertical: 13, paddingHorizontal: 20, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  h1: { fontFamily: FONT, fontSize: 28, fontWeight: "800", color: C.text, letterSpacing: -0.3 },
+  h2: { fontFamily: FONT, fontSize: 16, fontWeight: "700", color: C.text, marginBottom: 6, flexShrink: 1 },
+  section: { fontFamily: FONT, fontSize: 13, fontWeight: "700", color: C.muted, textTransform: "uppercase", letterSpacing: 0.8, marginTop: 8, marginBottom: 10 },
+  card: { backgroundColor: C.card, borderRadius: 20, padding: 18, marginBottom: 14, borderWidth: 1, borderColor: C.border, ...shadow },
+  label: { fontFamily: FONT, fontSize: 13, color: C.text, marginBottom: 6, fontWeight: "600" },
+  input: { fontFamily: FONT, backgroundColor: "#f8fafc", borderWidth: 1.5, borderColor: C.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, color: C.text },
+  btn: { flexDirection: "row", paddingVertical: 14, paddingHorizontal: 22, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 22, borderWidth: 1, borderColor: C.border, backgroundColor: "#fff" },
   receipt: { backgroundColor: C.greenSoft, borderColor: "#a7f3d0", borderWidth: 1, borderRadius: 12, padding: 14, marginTop: 12 },
 });
