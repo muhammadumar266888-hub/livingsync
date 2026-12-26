@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Image, Text, View } from "react-native";
+import { Image, Modal, Pressable, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useAuth } from "../../lib/auth";
 import { api, dateStr } from "../../lib/api";
@@ -8,6 +8,29 @@ import { useLoad } from "../../lib/useLoad";
 import { Avatar, Badge, Btn, C, Card, Empty, ErrorText, H2, Input, Muted, Receipt, Row, Screen, SectionTitle } from "../../components/ui";
 
 const STATUS: Record<string, [string, string]> = { open: ["Open", C.red], in_progress: ["In progress", C.amber], resolved: ["Resolved", C.green] };
+
+// photo thumbnail: tap to open it full screen
+function PhotoView({ uri }: { uri: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Open photo">
+        <Image source={{ uri }} style={{ width: "100%", height: 200, borderRadius: 12, marginTop: 10, backgroundColor: C.border }} resizeMode="cover" />
+        <View style={{ position: "absolute", right: 10, bottom: 10, backgroundColor: "rgba(15,23,42,0.7)", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 }}>
+          <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>Tap to enlarge</Text>
+        </View>
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable onPress={() => setOpen(false)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.92)", justifyContent: "center", padding: 12 }}>
+          <Image source={{ uri }} style={{ width: "100%", height: "88%" }} resizeMode="contain" />
+          <View style={{ position: "absolute", top: 24, right: 20, backgroundColor: "#fff", borderRadius: 20, paddingHorizontal: 16, paddingVertical: 8 }}>
+            <Text style={{ fontWeight: "800", color: "#0f172a" }}>Close</Text>
+          </View>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
 
 export default function Complaints() {
   const { user } = useAuth();
@@ -117,7 +140,7 @@ export default function Complaints() {
               <Badge text={label} color={color} />
             </Row>
             <Text style={{ color: C.text, marginTop: 10, lineHeight: 21 }}>{c.description}</Text>
-            {c.imageUrl ? <Image source={{ uri: `${API_URL}${c.imageUrl}` }} style={{ width: "100%", height: 200, borderRadius: 12, marginTop: 10, backgroundColor: C.border }} resizeMode="cover" /> : null}
+            {c.imageUrl ? <PhotoView uri={`${API_URL}${c.imageUrl}`} /> : null}
             {admin && (
               <Row style={{ marginTop: 12 }}>
                 {c.status === "open" && <Btn small kind="ghost" icon="construct-outline" title="Start work" onPress={() => setStatus(c.id, "in_progress")} />}
